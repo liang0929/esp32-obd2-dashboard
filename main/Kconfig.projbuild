@@ -1,0 +1,14 @@
+menu "Dashboard Configuration"
+
+    config DASHBOARD_CAN_LOOPBACK
+        bool "Enable CAN loopback test mode"
+        default n
+        help
+            Enable TWAI NO_ACK loopback mode and start a fake ECU task
+            that simulates OBD2 responses. Use this for testing without
+            a real vehicle connection.
+
+            The fake ECU cycles RPM 800-9000, sweeps coolant temp through
+            all color zones, and provides fixed speed/voltage/throttle/load.
+
+endmenu

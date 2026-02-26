@@ -13,6 +13,7 @@
 #include "obd2.h"
 #include "ui_gauge.h"
 #include "ui_panels.h"
+#include "fake_ecu.h"
 
 #define TAG "dashboard"
 
@@ -33,16 +34,15 @@ static void lvgl_flush_cb(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t 
 
 static void lvgl_touch_cb(lv_indev_drv_t *drv, lv_indev_data_t *data)
 {
-    uint16_t x[1], y[1];
-    uint16_t strength[1];
+    esp_lcd_touch_point_data_t point;
     uint8_t count = 0;
 
     esp_lcd_touch_read_data(touch_get_handle());
-    esp_lcd_touch_get_coordinates(touch_get_handle(), x, y, strength, &count, 1);
+    esp_lcd_touch_get_data(touch_get_handle(), &point, &count, 1);
 
     if (count > 0) {
-        data->point.x = x[0];
-        data->point.y = y[0];
+        data->point.x = point.x;
+        data->point.y = point.y;
         data->state = LV_INDEV_STATE_PR;
     } else {
         data->state = LV_INDEV_STATE_REL;
@@ -136,6 +136,11 @@ void app_main(void)
     /* Start CAN/OBD2 task on Core 0 */
     ESP_LOGI(TAG, "Starting CAN/OBD2 task on Core 0");
     xTaskCreatePinnedToCore(can_obd2_task, "can_obd2", 8192, NULL, 5, NULL, 0);
+
+#if CONFIG_DASHBOARD_CAN_LOOPBACK
+    ESP_LOGW(TAG, "Starting fake ECU task (loopback test mode)");
+    xTaskCreatePinnedToCore(fake_ecu_task, "fake_ecu", 4096, NULL, 4, NULL, 1);
+#endif
 
     /* LVGL main loop on Core 1 */
     while (1) {

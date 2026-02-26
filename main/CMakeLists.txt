@@ -5,4 +5,5 @@ idf_component_register(SRCS "dashboard.c"
                             "obd2.c"
                             "ui_gauge.c"
                             "ui_panels.c"
+                            "fake_ecu.c"
                     INCLUDE_DIRS ".")
