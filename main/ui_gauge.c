@@ -1,5 +1,6 @@
 #include "ui_gauge.h"
 #include "board_config.h"
+#include <inttypes.h>
 
 static lv_obj_t *meter = NULL;
 static lv_meter_indicator_t *indic_needle = NULL;
@@ -15,7 +16,7 @@ static void anim_set_needle(void *obj, int32_t value)
     lv_meter_set_indicator_value(meter, indic_needle, value);
 
     char buf[8];
-    lv_snprintf(buf, sizeof(buf), "%d", value);
+    lv_snprintf(buf, sizeof(buf), "%" PRId32, value);
     lv_label_set_text(rpm_label, buf);
 
     current_rpm = (uint16_t)value;
