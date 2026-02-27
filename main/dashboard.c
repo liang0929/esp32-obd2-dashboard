@@ -100,6 +100,7 @@ static void ui_update_timer_cb(lv_timer_t *timer)
     }
 
     ui_gauge_set_rpm(local_state.rpm);
+    ui_gauge_set_speed(local_state.speed_kmh);
     ui_panels_update(&local_state);
 }
 
@@ -108,6 +109,7 @@ static void create_ui(void)
 {
     lv_obj_t *scr = lv_scr_act();
     lv_obj_set_style_bg_color(scr, lv_color_black(), 0);
+    lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
 
     ui_gauge_create(scr);
     ui_panels_create(scr);
