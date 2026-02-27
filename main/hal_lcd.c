@@ -42,6 +42,7 @@ void lcd_init(void)
             PIN_D10, PIN_D11, PIN_D12, PIN_D13, PIN_D14, PIN_D15,
         },
         .flags.fb_in_psram = true,
+        .bounce_buffer_size_px = LCD_H_RES * 10,
     };
 
     ESP_ERROR_CHECK(esp_lcd_new_rgb_panel(&panel_config, &panel_handle));
