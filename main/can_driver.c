@@ -6,12 +6,7 @@ static const char *TAG = "can_drv";
 
 bool can_init(void)
 {
-#if CONFIG_DASHBOARD_CAN_LOOPBACK
-    twai_general_config_t g_config = TWAI_GENERAL_CONFIG_DEFAULT(PIN_CAN_TX, PIN_CAN_RX, TWAI_MODE_NO_ACK);
-    ESP_LOGW(TAG, "CAN loopback test mode enabled");
-#else
     twai_general_config_t g_config = TWAI_GENERAL_CONFIG_DEFAULT(PIN_CAN_TX, PIN_CAN_RX, TWAI_MODE_NORMAL);
-#endif
     g_config.rx_queue_len = 16;
     g_config.tx_queue_len = 5;
 
