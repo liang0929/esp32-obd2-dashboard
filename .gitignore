@@ -4,3 +4,18 @@ sdkconfig
 sdkconfig.old
 dependencies.lock
 .claude/
+.vscode/
+
+# Binary / large files
+*.zip
+*.stl
+*.pdf
+
+# Hardware docs & 3D drawings
+ESP32-S3-Touch-LCD-4in3_3D_Drawing/
+VVTI_2_V107/
+doc/
+
+# Misc
+motor.zip
+"SENNA \350\256\200\345\217\226.txt"
