@@ -11,4 +11,22 @@ menu "Dashboard Configuration"
             The fake ECU cycles RPM 800-9000, sweeps coolant temp through
             all color zones, and provides fixed speed/voltage/throttle/load.
 
+    config DASHBOARD_CAN_SCAN
+        bool "Enable CAN bus scanner mode"
+        default n
+        help
+            Scan CAN bus by trying multiple bitrates (125/250/500/1000 kbps)
+            and request IDs (0x7DF, 0x7E0-0x7E7). First passively listens
+            for any traffic, then actively sends OBD2 PID 0x00 requests.
+            Results are printed to serial monitor.
+
+    config DASHBOARD_CAN_SNIFFER
+        bool "Enable CAN bus sniffer mode"
+        default n
+        help
+            Passively monitor all CAN traffic at 500 kbps. Tracks all unique
+            CAN IDs, detects which bytes are changing, and prints periodic
+            summaries. Use this to reverse-engineer ECU broadcast data by
+            revving engine, warming up, etc. and observing which bytes change.
+
 endmenu

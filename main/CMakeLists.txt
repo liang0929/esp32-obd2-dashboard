@@ -1,4 +1,4 @@
-idf_component_register(SRCS "dashboard.c"
+idf_component_register(SRCS "can_scan.c" "can_sniffer.c" "dashboard.c"
                             "hal_lcd.c"
                             "hal_touch.c"
                             "can_driver.c"
