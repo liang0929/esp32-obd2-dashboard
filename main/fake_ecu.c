@@ -42,6 +42,10 @@ void fake_ecu_task(void *arg)
             g_vehicle_state.battery_volt = 12.8f;
             g_vehicle_state.throttle_pct = throttle;
             g_vehicle_state.engine_load = 42;
+            g_vehicle_state.map_kpa = 40 + (throttle * 60 / 100);
+            g_vehicle_state.timing_advance = 10.0f + (float)rpm / 500.0f;
+            g_vehicle_state.fuel_trim_short = -2.5f + (float)(throttle % 20) * 0.5f;
+            g_vehicle_state.baro_kpa = 101;
             g_vehicle_state.ecu_connected = true;
             xSemaphoreGive(g_vehicle_mutex);
         }
