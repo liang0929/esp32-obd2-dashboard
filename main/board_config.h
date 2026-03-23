@@ -34,7 +34,7 @@
 #define PIN_I2C_SCL 9
 #define I2C_FREQ_HZ 400000
 
-/* CAN (TWAI) */
+/* CAN (TWAI) — via FSUSB42UMX mux, needs CH422G EXIO5=HIGH */
 #define PIN_CAN_TX 20
 #define PIN_CAN_RX 19
 
