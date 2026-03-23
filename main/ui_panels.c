@@ -1,219 +1,110 @@
 #include "ui_panels.h"
+#include "ui_gauge.h"
 #include "board_config.h"
 
-#define COLOR_RED       lv_color_make(0xE0, 0x00, 0x00)
 #define COLOR_AMBER     lv_color_make(0xFF, 0xC0, 0x00)
-#define COLOR_DARK_BG   lv_color_make(0x1A, 0x1A, 0x1A)
 #define COLOR_GREY      lv_color_make(0x66, 0x66, 0x66)
 
-static lv_obj_t *coolant_val = NULL;
-static lv_obj_t *coolant_lbl = NULL;
-static lv_obj_t *intake_val = NULL;
-static lv_obj_t *battery_val = NULL;
-static lv_obj_t *throttle_bar = NULL;
-static lv_obj_t *throttle_val = NULL;
-static lv_obj_t *load_bar = NULL;
-static lv_obj_t *load_val = NULL;
-static lv_obj_t *overheat_led = NULL;
-static lv_obj_t *conn_label = NULL;
+#define NUM_PAGES 3
 
-static vehicle_state_t prev_state = {0};
-static bool first_update = true;
+static lv_obj_t *pages[NUM_PAGES];
+static lv_obj_t *dots[NUM_PAGES];
+static int current_page = 0;
 
-static lv_obj_t *decor(lv_obj_t *p, lv_coord_t x, lv_coord_t y,
-                        lv_coord_t w, lv_coord_t h, lv_color_t c)
+/* Swipe detection state */
+static lv_coord_t swipe_start_x = 0;
+static bool swiping = false;
+
+static void show_page(int idx)
 {
-    lv_obj_t *o = lv_obj_create(p);
-    lv_obj_remove_style_all(o);
-    lv_obj_clear_flag(o, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_size(o, w, h);
-    lv_obj_set_pos(o, x, y);
-    lv_obj_set_style_bg_color(o, c, 0);
-    lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
-    return o;
+    if (idx < 0 || idx >= NUM_PAGES) return;
+    current_page = idx;
+    for (int i = 0; i < NUM_PAGES; i++) {
+        if (i == idx)
+            lv_obj_clear_flag(pages[i], LV_OBJ_FLAG_HIDDEN);
+        else
+            lv_obj_add_flag(pages[i], LV_OBJ_FLAG_HIDDEN);
+    }
+    /* Update dots */
+    for (int i = 0; i < NUM_PAGES; i++) {
+        lv_obj_set_style_bg_color(dots[i],
+            (i == idx) ? lv_color_white() : COLOR_GREY, 0);
+    }
 }
 
-static lv_color_t coolant_color(int16_t temp)
+static void swipe_event_cb(lv_event_t *e)
 {
-    if (temp < 82)  return lv_palette_main(LV_PALETTE_BLUE);
-    if (temp < 95)  return lv_color_white();
-    if (temp < 121) return lv_palette_main(LV_PALETTE_ORANGE);
-    return COLOR_RED;
-}
+    lv_event_code_t code = lv_event_get_code(e);
+    lv_indev_t *indev = lv_indev_get_act();
+    if (!indev) return;
 
-static lv_obj_t *make_bar(lv_obj_t *parent, lv_coord_t x, lv_coord_t y, lv_coord_t w)
-{
-    lv_obj_t *bar = lv_bar_create(parent);
-    lv_obj_set_size(bar, w, 14);
-    lv_obj_set_pos(bar, x, y);
-    lv_bar_set_range(bar, 0, 100);
-    lv_bar_set_value(bar, 0, LV_ANIM_OFF);
-    lv_obj_set_style_bg_color(bar, COLOR_DARK_BG, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_radius(bar, 0, LV_PART_MAIN);
-    lv_obj_set_style_border_width(bar, 0, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(bar, COLOR_AMBER, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, LV_PART_INDICATOR);
-    lv_obj_set_style_radius(bar, 0, LV_PART_INDICATOR);
-    return bar;
-}
+    lv_point_t point;
+    lv_indev_get_point(indev, &point);
 
-void ui_panels_create(lv_obj_t *parent)
-{
-    /* ===== Info row below speed ===== */
-    lv_coord_t info_y = 240;
-
-    /* Coolant (with color + overheat LED) */
-    coolant_lbl = lv_label_create(parent);
-    lv_label_set_text(coolant_lbl, "COOLANT");
-    lv_obj_set_style_text_font(coolant_lbl, &lv_font_montserrat_14, 0);
-    lv_obj_set_style_text_color(coolant_lbl, COLOR_GREY, 0);
-    lv_obj_set_pos(coolant_lbl, 80, info_y + 28);
-
-    coolant_val = lv_label_create(parent);
-    lv_label_set_text(coolant_val, "---");
-    lv_obj_set_style_text_font(coolant_val, &lv_font_montserrat_20, 0);
-    lv_obj_set_style_text_color(coolant_val, lv_color_white(), 0);
-    lv_obj_set_pos(coolant_val, 80, info_y);
-
-    overheat_led = lv_led_create(parent);
-    lv_obj_set_size(overheat_led, 12, 12);
-    lv_obj_set_pos(overheat_led, 60, info_y + 4);
-    lv_led_set_color(overheat_led, COLOR_RED);
-    lv_led_off(overheat_led);
-
-    /* Intake */
-    lv_obj_t *l = lv_label_create(parent);
-    lv_label_set_text(l, "INTAKE");
-    lv_obj_set_style_text_font(l, &lv_font_montserrat_14, 0);
-    lv_obj_set_style_text_color(l, COLOR_GREY, 0);
-    lv_obj_set_pos(l, 250, info_y + 28);
-
-    intake_val = lv_label_create(parent);
-    lv_label_set_text(intake_val, "---");
-    lv_obj_set_style_text_font(intake_val, &lv_font_montserrat_20, 0);
-    lv_obj_set_style_text_color(intake_val, lv_color_white(), 0);
-    lv_obj_set_pos(intake_val, 250, info_y);
-
-    /* Battery */
-    l = lv_label_create(parent);
-    lv_label_set_text(l, "BATTERY");
-    lv_obj_set_style_text_font(l, &lv_font_montserrat_14, 0);
-    lv_obj_set_style_text_color(l, COLOR_GREY, 0);
-    lv_obj_set_pos(l, 410, info_y + 28);
-
-    battery_val = lv_label_create(parent);
-    lv_label_set_text(battery_val, "---");
-    lv_obj_set_style_text_font(battery_val, &lv_font_montserrat_20, 0);
-    lv_obj_set_style_text_color(battery_val, lv_color_white(), 0);
-    lv_obj_set_pos(battery_val, 410, info_y);
-
-    /* ===== Separator ===== */
-    decor(parent, 20, 305, 760, 1, COLOR_GREY);
-
-    /* ===== Throttle + Load bars ===== */
-    lv_coord_t bar_y = 330;
-
-    l = lv_label_create(parent);
-    lv_label_set_text(l, "THROTTLE");
-    lv_obj_set_style_text_font(l, &lv_font_montserrat_14, 0);
-    lv_obj_set_style_text_color(l, COLOR_AMBER, 0);
-    lv_obj_set_pos(l, 30, bar_y);
-
-    throttle_bar = make_bar(parent, 140, bar_y + 2, 150);
-
-    throttle_val = lv_label_create(parent);
-    lv_label_set_text(throttle_val, "0%");
-    lv_obj_set_style_text_font(throttle_val, &lv_font_montserrat_14, 0);
-    lv_obj_set_style_text_color(throttle_val, lv_color_white(), 0);
-    lv_obj_set_pos(throttle_val, 298, bar_y);
-
-    l = lv_label_create(parent);
-    lv_label_set_text(l, "LOAD");
-    lv_obj_set_style_text_font(l, &lv_font_montserrat_14, 0);
-    lv_obj_set_style_text_color(l, COLOR_AMBER, 0);
-    lv_obj_set_pos(l, 420, bar_y);
-
-    load_bar = make_bar(parent, 490, bar_y + 2, 150);
-
-    load_val = lv_label_create(parent);
-    lv_label_set_text(load_val, "0%");
-    lv_obj_set_style_text_font(load_val, &lv_font_montserrat_14, 0);
-    lv_obj_set_style_text_color(load_val, lv_color_white(), 0);
-    lv_obj_set_pos(load_val, 648, bar_y);
-
-    /* ===== Separator ===== */
-    decor(parent, 20, 370, 760, 1, COLOR_GREY);
-
-    /* ===== Bottom strip (Ducati-style amber status) ===== */
-    conn_label = lv_label_create(parent);
-    lv_label_set_text(conn_label, "ECU: ---");
-    lv_obj_set_style_text_font(conn_label, &lv_font_montserrat_14, 0);
-    lv_obj_set_style_text_color(conn_label, COLOR_AMBER, 0);
-    lv_obj_set_pos(conn_label, 30, 390);
-}
-
-void ui_panels_update(const vehicle_state_t *state)
-{
-    char buf[32];
-
-    if (!state->ecu_connected) {
-        if (first_update || prev_state.ecu_connected) {
-            lv_label_set_text(coolant_val, "---");
-            lv_obj_set_style_text_color(coolant_val, lv_color_white(), 0);
-            lv_label_set_text(intake_val, "---");
-            lv_label_set_text(battery_val, "---");
-            lv_label_set_text(throttle_val, "---%");
-            lv_label_set_text(load_val, "---%");
-            lv_label_set_text(conn_label, "ECU: OFFLINE");
-            lv_obj_set_style_text_color(conn_label, COLOR_RED, 0);
-            lv_bar_set_value(throttle_bar, 0, LV_ANIM_OFF);
-            lv_bar_set_value(load_bar, 0, LV_ANIM_OFF);
-            lv_led_off(overheat_led);
+    if (code == LV_EVENT_PRESSED) {
+        swipe_start_x = point.x;
+        swiping = true;
+    } else if (code == LV_EVENT_RELEASED && swiping) {
+        swiping = false;
+        lv_coord_t dx = point.x - swipe_start_x;
+        if (dx < -60 && current_page < NUM_PAGES - 1) {
+            show_page(current_page + 1);
+        } else if (dx > 60 && current_page > 0) {
+            show_page(current_page - 1);
         }
-        prev_state = *state;
-        first_update = false;
-        return;
+    }
+}
+
+void ui_tabview_create(void)
+{
+    lv_obj_t *scr = lv_scr_act();
+    lv_obj_set_style_bg_color(scr, lv_color_black(), 0);
+    lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
+
+    /* Create 3 full-screen pages */
+    for (int i = 0; i < NUM_PAGES; i++) {
+        pages[i] = lv_obj_create(scr);
+        lv_obj_remove_style_all(pages[i]);
+        lv_obj_set_size(pages[i], LCD_H_RES, LCD_V_RES - 20);
+        lv_obj_set_pos(pages[i], 0, 0);
+        lv_obj_set_style_bg_color(pages[i], lv_color_black(), 0);
+        lv_obj_set_style_bg_opa(pages[i], LV_OPA_COVER, 0);
+        lv_obj_clear_flag(pages[i], LV_OBJ_FLAG_SCROLLABLE);
+        /* Swipe events on each page */
+        lv_obj_add_flag(pages[i], LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(pages[i], swipe_event_cb, LV_EVENT_PRESSED, NULL);
+        lv_obj_add_event_cb(pages[i], swipe_event_cb, LV_EVENT_RELEASED, NULL);
     }
 
-    if (first_update || !prev_state.ecu_connected) {
-        lv_label_set_text(conn_label, "ECU: ONLINE");
-        lv_obj_set_style_text_color(conn_label, COLOR_AMBER, 0);
+    /* Create page content */
+    ui_page_street_create(pages[0]);
+    ui_page_track_create(pages[1]);
+    ui_page_info_create(pages[2]);
+
+    /* Page indicator dots at bottom */
+    lv_coord_t dot_y = LCD_V_RES - 16;
+    lv_coord_t dot_start_x = (LCD_H_RES - (NUM_PAGES * 10 + (NUM_PAGES - 1) * 14)) / 2;
+    for (int i = 0; i < NUM_PAGES; i++) {
+        dots[i] = lv_obj_create(scr);
+        lv_obj_remove_style_all(dots[i]);
+        lv_obj_set_size(dots[i], 10, 10);
+        lv_obj_set_pos(dots[i], dot_start_x + i * 24, dot_y);
+        lv_obj_set_style_radius(dots[i], 5, 0);
+        lv_obj_set_style_bg_opa(dots[i], LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(dots[i],
+            (i == 0) ? lv_color_white() : COLOR_GREY, 0);
+        lv_obj_clear_flag(dots[i], LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     }
 
-    if (first_update || state->coolant_temp != prev_state.coolant_temp) {
-        lv_snprintf(buf, sizeof(buf), "%d C", state->coolant_temp);
-        lv_label_set_text(coolant_val, buf);
-        lv_obj_set_style_text_color(coolant_val, coolant_color(state->coolant_temp), 0);
-        if (state->coolant_temp >= 121) lv_led_on(overheat_led);
-        else lv_led_off(overheat_led);
-    }
+    show_page(0);
+}
 
-    if (first_update || state->intake_temp != prev_state.intake_temp) {
-        lv_snprintf(buf, sizeof(buf), "%d C", state->intake_temp);
-        lv_label_set_text(intake_val, buf);
+void ui_tabview_update(const vehicle_state_t *state)
+{
+    /* Only update the visible page for performance */
+    switch (current_page) {
+    case 0: ui_page_street_update(state); break;
+    case 1: ui_page_track_update(state); break;
+    case 2: ui_page_info_update(state); break;
     }
-
-    if (first_update || (int)(state->battery_volt * 10) != (int)(prev_state.battery_volt * 10)) {
-        int vi = (int)state->battery_volt;
-        int vf = (int)(state->battery_volt * 10) % 10;
-        if (vf < 0) vf = -vf;
-        lv_snprintf(buf, sizeof(buf), "%d.%dV", vi, vf);
-        lv_label_set_text(battery_val, buf);
-    }
-
-    if (first_update || state->throttle_pct != prev_state.throttle_pct) {
-        lv_bar_set_value(throttle_bar, state->throttle_pct, LV_ANIM_ON);
-        lv_snprintf(buf, sizeof(buf), "%d%%", state->throttle_pct);
-        lv_label_set_text(throttle_val, buf);
-    }
-
-    if (first_update || state->engine_load != prev_state.engine_load) {
-        lv_bar_set_value(load_bar, state->engine_load, LV_ANIM_ON);
-        lv_snprintf(buf, sizeof(buf), "%d%%", state->engine_load);
-        lv_label_set_text(load_val, buf);
-    }
-
-    prev_state = *state;
-    first_update = false;
 }
